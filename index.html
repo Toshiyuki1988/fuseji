@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="伏字">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>伏字ツール</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 15px/1.6 "BIZ UDPゴシック", "Yu Gothic UI", sans-serif; color: #222; background: #f3f3f3; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #ccc; }
+  header h1 { font-size: 16px; margin: 0; }
+  header small { color: #666; }
+  header .sp { flex: 1; }
+  button { font: inherit; padding: 5px 14px; background: #fff; border: 1px solid #999; cursor: pointer; }
+  button:hover { background: #eee; }
+  button.primary { background: #217346; border-color: #217346; color: #fff; }
+  button:disabled { opacity: .4; cursor: default; }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr 330px; gap: 10px; padding: 10px; min-height: 0; }
+  section { display: flex; flex-direction: column; min-height: 0; background: #fff; border: 1px solid #ccc; }
+  section h2 { font-size: 13px; margin: 0; padding: 5px 10px; background: #f7f7f7; border-bottom: 1px solid #ddd; }
+  textarea, #out, #side { flex: 1; min-height: 0; margin: 0; padding: 10px; overflow: auto; }
+  textarea { border: 0; outline: 0; resize: none; font: inherit; }
+  #out { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .m { padding: 0 3px; cursor: pointer; border: 1px solid; }
+  .m:hover { text-decoration: line-through; }
+  .person { background: #fde9e7; border-color: #e5a9a3; }
+  .company { background: #e5effa; border-color: #9dbbdd; }
+  .store { background: #efe8f8; border-color: #bba6dc; }
+  .contact { background: #eaf4e4; border-color: #a9c99a; }
+  .address { background: #fdf3d8; border-color: #dcc27a; }
+  .other { background: #eee; border-color: #aaa; }
+  #side h3 { font-size: 13px; margin: 16px 0 6px; }
+  #side h3:first-child { margin-top: 0; }
+  #side p { font-size: 12px; color: #666; margin: 0 0 6px; }
+  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 13px; }
+  .row .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .row button { padding: 1px 7px; font-size: 12px; }
+  #pop { position: fixed; display: none; gap: 4px; padding: 5px; background: #fff; border: 1px solid #999; box-shadow: 0 2px 8px #0002; z-index: 10; }
+  #pop button { padding: 3px 9px; font-size: 13px; }
+  #note { padding: 8px 10px; white-space: pre-wrap; font-size: 12px; color: #666; background: #fafafa; border-bottom: 1px dashed #ccc; user-select: none; }
+  #note[hidden] { display: none; }
+  header label { font-size: 13px; display: flex; align-items: center; gap: 5px; }
+  #msg { color: #217346; font-size: 13px; }
+  nav, #paste { display: none; }
+  @media (max-width: 800px) {
+    body { height: 100vh; height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
+    header { flex-wrap: wrap; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) 10px 8px; }
+    header small { font-size: 11px; }
+    header .sp { display: none; }
+    header label { flex-basis: 100%; min-height: 32px; }
+    header label input { width: 22px; height: 22px; margin: 0; }
+    header button { flex: 1 1 auto; min-height: 44px; padding: 5px 8px; }
+    header button.primary { flex-basis: 100%; }
+    #msg:empty { display: none; }
+    nav { display: flex; background: #fff; border-bottom: 1px solid #ccc; }
+    nav button { flex: 1; min-height: 44px; border: 0; border-bottom: 3px solid transparent; color: #666; }
+    nav button.on { color: #217346; border-bottom-color: #217346; }
+    main { display: flex; flex-direction: column; padding: 6px; }
+    section { flex: 1; }
+    section:not(.on) { display: none; }
+    section h2 { display: none; }
+    #paste { display: block; margin: 8px; min-height: 52px; background: #eaf3ee; border-color: #217346; color: #217346; }
+    textarea { font-size: 16px; }
+    #out { font-size: 16px; line-height: 1.9; -webkit-user-select: text; user-select: text; }
+    #note { max-height: 6.5em; overflow: auto; }
+    .row { font-size: 14px; margin-bottom: 10px; flex-wrap: wrap; }
+    .row .t { flex-basis: 40%; }
+    .row button { min-height: 38px; min-width: 46px; font-size: 13px; }
+    #pop { left: 8px !important; right: 8px; top: auto !important; bottom: calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+    #pop button { flex: 1 1 28%; min-height: 44px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>伏字ツール</h1>
+  <small>外部通信なし・ブラウザに保存なし</small>
+  <span class="sp"></span>
+  <span id="msg"></span>
+  <label><input type="checkbox" id="ai" checked autocomplete="off">AI向けの説明を付ける</label>
+  <button id="sample">サンプル</button>
+  <button id="clear">空にする</button>
+  <button id="copy" class="primary" disabled>伏字の文をコピー</button>
+</header>
+<nav>
+  <button data-tab="0" class="on">貼る</button>
+  <button data-tab="1">伏字</button>
+  <button data-tab="2">確認</button>
+</nav>
+<main>
+  <section class="on">
+    <h2>貼った文</h2>
+    <button id="paste">クリップボードから貼り付け</button>
+    <textarea id="src" placeholder="ここにメールを貼り付け" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+  </section>
+  <section>
+    <h2>伏字の文（漏れはなぞって伏せる・塗りはクリックで解除）</h2>
+    <div id="note" hidden></div>
+    <div id="out"></div>
+  </section>
+  <section>
+    <h2>確認</h2>
+    <div id="side"></div>
+  </section>
+</main>
+<div id="pop"></div>
+
+<script>
+'use strict';
+const TYPES = { person: '人物', company: '会社', store: '店舗', contact: '連絡先', address: '住所', other: '伏字' };
+
+const D = '0-9０-９';
+const H = '[-‐‑–—―−ー－]';
+const K = '一-龠々〆ヶヵ髙﨑';
+const KATA = 'ァ-ヴー';
+
+// 形だけで決まるもの: [種類, ラベル, 正規表現]
+const FIXED = [
+  ['contact', 'メール', /[A-Za-z0-9._%+\-]+[@＠][A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+/g],
+  ['contact', 'URL', /(?:https?:\/\/|www\.)[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+/g],
+  ['contact', '電話', new RegExp(`(?<![${D}])(?:[+＋][${D}]{1,3}[ 　]?)?[(（]?[0０][${D}]{1,4}[)）]?(?:${H}|[ 　])?[${D}]{1,4}(?:${H}|[ 　])?[${D}]{3,4}(?![${D}])`, 'g')],
+  ['address', '郵便番号', new RegExp(`〒[ 　]?[${D}]{3}${H}?[${D}]{4}|(?<![${D}]|${H})[${D}]{3}${H}[${D}]{4}(?![${D}]|${H})`, 'g')],
+  ['address', '住所', /(?:北海道|東京都|京都府|大阪府|[一-龠]{2,3}県)[^\n、。,「」]{2,60}/g],
+];
+
+const CORP = '(?:株式会社|有限会社|合同会社|合資会社|一般社団法人|一般財団法人|医療法人|学校法人|\\(株\\)|（株）|㈱|\\(有\\)|（有）|㈲)';
+const CNAME = `[${K}${KATA}A-Za-zＡ-Ｚａ-ｚ0-9０-９&＆・.]{1,30}`;
+const COMPANY = [
+  new RegExp(`${CORP}[ 　]?(${CNAME})`, 'g'),
+  new RegExp(`(?<=^|[\\s、。「『（(:：])([ぁ-んー]{1,10}${CNAME})[ 　]?${CORP}`, 'gm'),
+  new RegExp(`(${CNAME})[ 　]?${CORP}`, 'g'),
+  /([A-Z][\w&.\-]*(?: [A-Z][\w&.\-]*){0,4}),? (?:Inc|Ltd|LLC|Corp|Co\., ?Ltd)\b\.?/g,
+];
+
+const TITLES = '代表取締役社長|代表取締役|取締役|本部長|副部長|部長|次長|課長|係長|主任|室長|店長|支店長|所長|工場長|社長|副社長|会長|専務|常務|マネージャー|リーダー';
+const NAME = `(?:[${K}]{1,4}(?:[ 　][${K}ぁ-ん]{1,4})?|[${KATA}]{2,12}(?:[ 　・][${KATA}]{2,12})?|[A-Z][a-z]+(?: [A-Z][a-z]+)?)`;
+const PERSON = [
+  new RegExp(`(${NAME})[ 　]?(?:様|さん|さま|氏|殿|くん|ちゃん|先生|${TITLES})`, 'g'),
+  new RegExp(`(?:${TITLES})[ 　:：]+(${NAME})`, 'g'),
+  new RegExp(`(${NAME})(?:と申します|でございます)`, 'g'),
+  new RegExp(`(?:担当|氏名|お名前|From|差出人)[ 　]*[:：][ 　]*(${NAME})`, 'g'),
+];
+
+const STORE = new RegExp(`([${K}${KATA}A-Za-zＡ-Ｚａ-ｚ0-9０-９・]{1,15})店(?![舗長員頭])`, 'g');
+// 「〇〇店」でも店舗名ではない語(丸ごと一致 / 語尾)
+const NOT_STORE = new Set('新 本 各 全 他 当 貴 同 支 弊 自 両 何 別 旧 御'.split(' '));
+const NOT_STORE_END = /(?:飲食|代理|直営|加盟|専門|量販|路面|既存|対象|近隣|複数|小売|販売|提携|系列|実|書|売|百貨|商|来|出|閉|開|退|入|[0-9０-９一二三四五六七八九十数])$/;
+
+// 人名として拾わない語
+const NOT_NAME = new Set(('皆 客 各位 担当 担当者 御中 仕 同 多 模 一 異 有 神 王 奥 殿 貴 貴社 弊社 当社 御社 他 先方 上司 業者 ' +
+  '営業 総務 人事 経理 広報 企画 開発 製造 管理 販売 商品 店舗 本社 支社 代表 取締役 執行役員 役員 副 新 前 元 現 各 全 ' +
+  'お客 みな みなさ スタッフ メンバー パート アルバイト エリア ブロック ストア ショップ チーム グループ').split(' '));
+const LEAD = /^(?:本日|明日|昨日|今回|先日|今後|以上|以下|至急|弊社|当社|御社|貴社|担当|新任|後任|前任|同社|先程|先ほど)/;
+const DEPT = /[部課室店係局社科班署]$/;
+
+function cleanName(s) {
+  let parts = s.split(/([ 　])/);
+  while (parts.length >= 3 && DEPT.test(parts[0])) parts = parts.slice(2);
+  s = parts.join('').replace(LEAD, '');
+  if (!s || NOT_NAME.has(s) || DEPT.test(s)) return null;
+  if (s.length === 1 && !new RegExp(`[${K}]`).test(s)) return null;
+  return s;
+}
+
+/** 文から、伏せる語を拾う。Map<語, {type, label, group}> */
+function detect(text) {
+  const terms = new Map();
+  const add = (word, type, label = TYPES[type], group = word) => {
+    if (word && !terms.has(word)) terms.set(word, { type, label, group });
+  };
+  let rest = text;
+  for (const [type, label, re] of FIXED) {
+    rest = rest.replace(re, (m) => { add(m.trim(), type, label); return '\n'; });
+  }
+  for (const re of COMPANY) {
+    for (const m of rest.matchAll(re)) {
+      const core = m[1];
+      add(m[0].trim(), 'company', '会社', core);
+      if (core.length >= 2) add(core, 'company', '会社', core);
+    }
+  }
+  for (const m of rest.matchAll(STORE)) {
+    const core = m[1].replace(LEAD, '');
+    if (!core || NOT_STORE.has(core) || NOT_STORE_END.test(core)) continue;
+    add(core + '店', 'store');
+  }
+  const people = [];
+  for (const re of PERSON) {
+    for (const m of rest.matchAll(re)) {
+      const n = cleanName(m[1]);
+      if (n && !terms.has(n)) people.push(n);
+    }
+  }
+  // 「田中 太郎」と「田中」を同じ人にする
+  people.sort((a, b) => a.length - b.length);
+  const groups = [];
+  for (const n of people) {
+    const flat = n.replace(/[ 　]/g, '');
+    const g = groups.find((g) => flat.startsWith(g));
+    add(n, 'person', '人物', g || flat);
+    if (!g) groups.push(flat);
+    const sp = n.split(/[ 　・]/);
+    if (sp.length === 2) {
+      add(flat, 'person', '人物', g || flat);
+      if (sp[0].length >= 2) add(sp[0], 'person', '人物', g || flat);
+    }
+  }
+  return terms;
+}
+
+/** 文を、地の文と伏字の並びにする */
+function mask(text, terms) {
+  const words = [...terms.keys()].sort((a, b) => b.length - a.length);
+  const taken = new Uint8Array(text.length);
+  const hits = [];
+  for (const w of words) {
+    for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) {
+      let free = true;
+      for (let j = i; j < i + w.length; j++) if (taken[j]) { free = false; break; }
+      if (!free) continue;
+      taken.fill(1, i, i + w.length);
+      hits.push({ start: i, end: i + w.length, word: w });
+    }
+  }
+  hits.sort((a, b) => a.start - b.start);
+  const ids = new Map(), counts = {};
+  const out = [];
+  let at = 0;
+  for (const h of hits) {
+    if (h.start > at) out.push({ text: text.slice(at, h.start) });
+    const t = terms.get(h.word);
+    const key = t.label + '\0' + t.group;
+    if (!ids.has(key)) {
+      counts[t.label] = (counts[t.label] || 0) + 1;
+      let n = counts[t.label], s = '';
+      for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s;
+      ids.set(key, s);
+    }
+    out.push({ text: `[${t.label}${t.label === 'URL' ? ' ' : ''}${ids.get(key)}]`, word: h.word, type: t.type });
+    at = h.end;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}
+
+/** まだ見えている、固有名詞らしき語 */
+function suspects(segs) {
+  const count = new Map();
+  const re = new RegExp(`[${K}]{2,5}|[${KATA}]{3,}|[A-Za-z][A-Za-z0-9\\-]{2,}`, 'g');
+  for (const s of segs) {
+    if (s.word) continue;
+    for (const [w] of s.text.matchAll(re)) count.set(w, (count.get(w) || 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1]).slice(0, 60);
+}
+
+const $ = (id) => document.getElementById(id);
+const src = $('src'), out = $('out'), side = $('side'), pop = $('pop');
+const manual = new Map();   // 手で伏せた語 → 種類
+const released = new Set(); // 解除した語
+let segs = [];
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+/** AIに渡す時、先頭に付ける説明。伏字が無い時・オフの時は空 */
+function aiNote() {
+  const marks = [...new Set(segs.filter((s) => s.word).map((s) => s.text))];
+  if (!$('ai').checked || !marks.length) return '';
+  return [
+    `※以下の文章の ${marks.slice(0, 3).join(' ')} のような [ ] 付きの記号は、個人名や会社名などを隠すための伏字です。`,
+    '・記号そのものに意味はありません。元の内容を推測したり、補ったりしないでください。',
+    '・同じ記号は同じ対象を、違う記号は基本的に別の対象を指します。',
+    '・返答でその対象に触れる時は、記号をそのまま書いてください。',
+    '――― ここから本文 ―――',
+  ].join('\n');
+}
+function renderNote() {
+  const t = aiNote();
+  $('note').textContent = t;
+  $('note').hidden = !t;
+  $('msg').textContent = '';
+}
+
+function update() {
+  const text = src.value;
+  const terms = detect(text);
+  for (const [w, type] of manual) terms.set(w, { type, label: TYPES[type], group: terms.get(w)?.group || w });
+  for (const w of released) terms.delete(w);
+  segs = mask(text, terms);
+  out.replaceChildren(...segs.map((s) => {
+    if (!s.word) return document.createTextNode(s.text);
+    const e = el('span', s.text, 'm ' + s.type);
+    e.title = `${s.word}（クリックで解除）`;
+    e.onclick = () => { manual.delete(s.word); released.add(s.word); update(); };
+    return e;
+  }));
+  $('copy').disabled = !text;
+  $('msg').textContent = '';
+  renderNote();
+  renderSide();
+}
+
+function hide(word, type) {
+  released.delete(word);
+  manual.set(word, type);
+  pop.style.display = 'none';
+  getSelection().removeAllRanges();
+  update();
+}
+
+function renderSide() {
+  side.replaceChildren();
+  if (!src.value) { side.append(el('p', 'メールを貼ると、ここに伏せた語と候補が出ます。')); return; }
+  const done = new Map();
+  for (const s of segs) if (s.word) done.set(s.word, s);
+  side.append(el('h3', `伏せた語（${done.size}）`));
+  for (const [w, s] of done) {
+    const row = el('div', null, 'row');
+    const b = el('button', '解除');
+    b.onclick = () => { manual.delete(w); released.add(w); update(); };
+    row.append(el('span', s.text, 'm ' + s.type), el('span', w, 't'), b);
+    side.append(row);
+  }
+  if (released.size) {
+    side.append(el('h3', '解除した語'));
+    for (const w of released) {
+      const row = el('div', null, 'row');
+      const b = el('button', '戻す');
+      b.onclick = () => { released.delete(w); update(); };
+      row.append(el('span', w, 't'), b);
+      side.append(row);
+    }
+  }
+  side.append(el('h3', 'これも伏せる？'), el('p', 'まだ見えている語です。名前や社名が混ざっていないか見てください。'));
+  for (const [w, n] of suspects(segs)) {
+    const row = el('div', null, 'row');
+    row.append(el('span', n > 1 ? `${w}（${n}）` : w, 't'));
+    for (const [type, label] of [['person', '人物'], ['company', '会社'], ['store', '店舗'], ['other', '他']]) {
+      const b = el('button', label);
+      b.onclick = () => hide(w, type);
+      row.append(b);
+    }
+    side.append(row);
+  }
+}
+
+function showPop() {
+    const sel = getSelection();
+    if (!sel.rangeCount || sel.isCollapsed) return;
+    const r = sel.getRangeAt(0);
+    if (r.startContainer !== r.endContainer || r.startContainer.nodeType !== 3 || r.startContainer.parentNode !== out) return;
+    const word = sel.toString().trim();
+    if (!word) return;
+    pop.replaceChildren(...Object.entries(TYPES).map(([type, label]) => {
+      const b = el('button', label, type);
+      b.onclick = () => hide(word, type);
+      return b;
+    }));
+    const box = r.getBoundingClientRect();
+    pop.style.display = 'flex';
+    pop.style.left = Math.min(box.left, innerWidth - pop.offsetWidth - 8) + 'px';
+    pop.style.top = Math.min(box.bottom + 6, innerHeight - pop.offsetHeight - 8) + 'px';
+}
+
+document.addEventListener('mouseup', (ev) => {
+  if (pop.contains(ev.target)) return;
+  setTimeout(() => { pop.style.display = 'none'; showPop(); });
+});
+
+// 指の選択は mouseup が来ないので、選択の変化で出す
+let selTimer = 0;
+if (matchMedia('(pointer: coarse)').matches) {
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(selTimer);
+    selTimer = setTimeout(showPop, 350);
+  });
+  document.addEventListener('pointerdown', (ev) => {
+    if (!pop.contains(ev.target) && !out.contains(ev.target)) pop.style.display = 'none';
+  });
+}
+
+function showTab(n) {
+  document.querySelectorAll('nav button').forEach((b, i) => b.classList.toggle('on', i === n));
+  document.querySelectorAll('main section').forEach((e, i) => e.classList.toggle('on', i === n));
+  pop.style.display = 'none';
+}
+document.querySelectorAll('nav button').forEach((b, i) => { b.onclick = () => showTab(i); });
+
+$('paste').onclick = async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text) throw new Error('empty');
+    reset(text);
+    showTab(1);
+  } catch {
+    $('msg').textContent = '貼れませんでした。下の欄を長押しして「ペースト」してください';
+  }
+};
+
+src.addEventListener('input', (ev) => {
+  update();
+  if (ev.inputType === 'insertFromPaste') { src.blur(); showTab(1); }
+});
+$('ai').addEventListener('change', renderNote);
+
+$('copy').onclick = async () => {
+  const note = aiNote();
+  const text = (note ? note + '\n' : '') + segs.map((s) => s.text).join('');
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = el('textarea', text);
+    document.body.append(t);
+    t.select();
+    const ok = document.execCommand('copy');
+    t.remove();
+    if (!ok) { $('msg').textContent = 'コピーできませんでした'; return; }
+  }
+  $('msg').textContent = 'コピーしました';
+};
+
+function reset(text) {
+  manual.clear();
+  released.clear();
+  pop.style.display = 'none';
+  src.value = text;
+  update();
+}
+$('clear').onclick = () => { reset(''); showTab(0); };
+$('sample').onclick = () => (showTab(1), reset(`株式会社ミナト商事
+営業部 田中 太郎様
+
+いつもお世話になっております。
+あおぞら物産株式会社の佐藤花子と申します。
+
+先日の件、田中様より鈴木部長へご共有いただけますでしょうか。
+鈴木には私からも連絡いたします。
+ミナト商事様の新店舗については、木村さんが担当です。
+渋谷店と横浜支店にも、ご来店の案内を置いてください。
+なお、資料は https://example.com/docs/12345 にございます。
+
+――――――――――
+あおぞら物産株式会社
+企画課 佐藤花子
+〒100-0001 東京都千代田区架空町1-2-3 見本ビル4F
+TEL: 03-1234-5678 / 携帯: 090-1111-2222
+sato@aozora.example.jp
+――――――――――`));
+
+update();
+</script>
+</body>
+</html>
